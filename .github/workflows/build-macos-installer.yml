@@ -1,0 +1,30 @@
+name: Build macOS Ventura Recovery Components
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-13
+    timeout-minutes: 120
+    steps:
+      - name: Show available full installers
+        run: softwareupdate --list-full-installers
+
+      - name: Fetch full macOS Ventura installer (official Apple tool)
+        run: |
+          softwareupdate --fetch-full-installer --full-installer-version 13.7.8
+          ls -la "/Applications/Install macOS Ventura.app/Contents/SharedSupport/"
+
+      - name: Package the SharedSupport folder (contains the real BaseSystem.dmg + everything needed)
+        run: |
+          cd "/Applications/Install macOS Ventura.app/Contents"
+          zip -r -0 -y /tmp/SharedSupport.zip SharedSupport
+          ls -la /tmp/SharedSupport.zip
+
+      - name: Upload SharedSupport as artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: SharedSupport-Ventura-13.7.8
+          path: /tmp/SharedSupport.zip
+          retention-days: 3
