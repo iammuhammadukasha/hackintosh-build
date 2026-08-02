@@ -31,6 +31,8 @@ jobs:
           VOL="/Volumes/Install macOS Ventura"
           echo "=== Top level ==="
           ls -la "$VOL"
+          echo "=== BaseSystem folder contents (recursive) ==="
+          find "$VOL/BaseSystem" -maxdepth 4
           echo "=== usr/standalone ==="
           find "$VOL/usr/standalone" -maxdepth 3
           echo "=== sizes of top level items ==="
@@ -40,9 +42,11 @@ jobs:
         run: |
           VOL="/Volumes/Install macOS Ventura"
           mkdir -p /tmp/recovery-parts
+          cp -R "$VOL/BaseSystem" /tmp/recovery-parts/BaseSystem
           cp -R "$VOL/usr" /tmp/recovery-parts/usr
           mkdir -p "/tmp/recovery-parts/System/Library/CoreServices"
           cp -R "$VOL/System/Library/CoreServices/." "/tmp/recovery-parts/System/Library/CoreServices/" 2>/dev/null || true
+          cp "$VOL"/*.im4m /tmp/recovery-parts/ 2>/dev/null || true
           du -sh /tmp/recovery-parts
           cd /tmp/recovery-parts
           zip -r -y /tmp/recovery-parts.zip .
