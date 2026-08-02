@@ -6,7 +6,7 @@ on:
 jobs:
   build:
     runs-on: macos-14
-    timeout-minutes: 120
+    timeout-minutes: 180
     steps:
       - name: Show available full installers
         run: softwareupdate --list-full-installers
@@ -16,15 +16,30 @@ jobs:
           softwareupdate --fetch-full-installer --full-installer-version 13.7.8
           ls -la "/Applications/Install macOS Ventura.app/Contents/SharedSupport/"
 
-      - name: Package the SharedSupport folder (contains the real BaseSystem.dmg + everything needed)
+      - name: Create a blank disk image to install media onto
         run: |
-          cd "/Applications/Install macOS Ventura.app/Contents"
-          zip -r -0 -y /tmp/SharedSupport.zip SharedSupport
-          ls -la /tmp/SharedSupport.zip
+          hdiutil create -o /tmp/USBBuild -size 16g -layout GPTSPUD -fs "JHFS+" -volname "Untitled"
+          hdiutil attach /tmp/USBBuild.dmg -nobrowse
+          diskutil list
 
-      - name: Upload SharedSupport as artifact
+      - name: Run createinstallmedia to properly unpack the bootable installer
+        run: |
+          sudo "/Applications/Install macOS Ventura.app/Contents/Resources/createinstallmedia" --volume /Volumes/Untitled --nointeraction
+
+      - name: Detach and inspect the resulting image
+        run: |
+          diskutil list
+          hdiutil detach "/Volumes/Install macOS Ventura" || true
+          ls -la /tmp/USBBuild.dmg
+
+      - name: Compress the resulting bootable disk image
+        run: |
+          hdiutil convert /tmp/USBBuild.dmg -format UDZO -o /tmp/USBBuild-compressed.dmg
+          ls -la /tmp/USBBuild-compressed.dmg
+
+      - name: Upload the compressed bootable installer image as artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SharedSupport-Ventura-13.7.8
-          path: /tmp/SharedSupport.zip
+          name: InstallMedia-Ventura-13.7.8
+          path: /tmp/USBBuild-compressed.dmg
           retention-days: 3
