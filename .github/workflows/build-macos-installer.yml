@@ -26,20 +26,31 @@ jobs:
         run: |
           sudo "/Applications/Install macOS Ventura.app/Contents/Resources/createinstallmedia" --volume /Volumes/Untitled --nointeraction
 
-      - name: Detach and inspect the resulting image
+      - name: Show resulting volume structure (to find the exact small pieces we need)
         run: |
-          diskutil list
-          hdiutil detach "/Volumes/Install macOS Ventura" || true
-          ls -la /tmp/USBBuild.dmg
+          VOL="/Volumes/Install macOS Ventura"
+          echo "=== Top level ==="
+          ls -la "$VOL"
+          echo "=== usr/standalone ==="
+          find "$VOL/usr/standalone" -maxdepth 3
+          echo "=== sizes of top level items ==="
+          du -sh "$VOL"/* 2>/dev/null
 
-      - name: Compress the resulting bootable disk image
+      - name: Package only the small boot-critical files (exclude the big OS payload)
         run: |
-          hdiutil convert /tmp/USBBuild.dmg -format UDZO -o /tmp/USBBuild-compressed.dmg
-          ls -la /tmp/USBBuild-compressed.dmg
+          VOL="/Volumes/Install macOS Ventura"
+          mkdir -p /tmp/recovery-parts
+          cp -R "$VOL/usr" /tmp/recovery-parts/usr
+          mkdir -p "/tmp/recovery-parts/System/Library/CoreServices"
+          cp -R "$VOL/System/Library/CoreServices/." "/tmp/recovery-parts/System/Library/CoreServices/" 2>/dev/null || true
+          du -sh /tmp/recovery-parts
+          cd /tmp/recovery-parts
+          zip -r -y /tmp/recovery-parts.zip .
+          ls -la /tmp/recovery-parts.zip
 
-      - name: Upload the compressed bootable installer image as artifact
+      - name: Upload only the small recovery-critical files as artifact
         uses: actions/upload-artifact@v4
         with:
-          name: InstallMedia-Ventura-13.7.8
-          path: /tmp/USBBuild-compressed.dmg
+          name: RecoveryParts-Ventura-13.7.8
+          path: /tmp/recovery-parts.zip
           retention-days: 3
